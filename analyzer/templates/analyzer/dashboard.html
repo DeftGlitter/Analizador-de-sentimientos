@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>IA Sentiment Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@0.9.4/css/bulma.min.css">
+</head>
+<body class="section">
+    <div class="container">
+        <h1 class="title">Analizador en Tiempo Real</h1>
+        <textarea id="text-input" class="textarea" placeholder="Escribe algo..."></textarea>
+        <button id="send-btn" class="button is-primary mt-3">Analizar Sentimiento</button>
+
+        <hr>
+
+        <div class="columns">
+            <div class="column">
+                <h3 class="subtitle">Resultados:</h3>
+                <div id="results-log" style="height: 200px; overflow-y: scroll; border: 1px solid #ccc; padding: 10px;"></div>
+            </div>
+            <div class="column">
+                <canvas id="sentimentChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = new WebSocket('ws://' + window.location.host + '/ws/sentiment/');
+        
+        // Configuración de Chart.js
+        const ctx = document.getElementById('sentimentChart').getContext('2d');
+        const chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Positivos', 'Neutrales', 'Negativos'],
+                datasets: [{ label: 'Conteo', data: [0, 0, 0], backgroundColor: ['green', 'gray', 'red'] }]
+            }
+        });
+
+        socket.onmessage = function(e) {
+            const data = JSON.parse(e.data);
+            const log = document.getElementById('results-log');
+            log.innerHTML += `<p><strong>${data.sentiment}:</strong> ${data.message} (${data.confidence})</p>`;
+            
+            // Actualizar gráfico
+            if(data.sentiment === "Positivo") chart.data.datasets[0].data[0]++;
+            else if(data.sentiment === "Neutral") chart.data.datasets[0].data[1]++;
+            else chart.data.datasets[0].data[2]++;
+            chart.update();
+        };
+
+        document.getElementById('send-btn').onclick = function() {
+            const msg = document.getElementById('text-input').value;
+            socket.send(JSON.stringify({'message': msg}));
+            document.getElementById('text-input').value = '';
+        };
+    </script>
+</body>
+</html>
